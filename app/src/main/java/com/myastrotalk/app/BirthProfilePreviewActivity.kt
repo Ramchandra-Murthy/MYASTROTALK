@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -65,13 +66,13 @@ private fun BirthProfilePreviewScreen(
     repository: BirthProfileRepository,
     onOpenAstrologyWorkspace: () -> Unit
 ) {
-    var fullName by mutableStateOf("")
-    var dateOfBirth by mutableStateOf("")
-    var timeOfBirth by mutableStateOf("")
-    var utcOffset by mutableStateOf("5.5")
-    var placeName by mutableStateOf("")
-    var latitude by mutableStateOf("")
-    var longitude by mutableStateOf("")
+    var fullName by remember { mutableStateOf("") }
+    var dateOfBirth by remember { mutableStateOf("") }
+    var timeOfBirth by remember { mutableStateOf("") }
+    var utcOffset by remember { mutableStateOf("5.5") }
+    var placeName by remember { mutableStateOf("") }
+    var latitude by remember { mutableStateOf("") }
+    var longitude by remember { mutableStateOf("") }
     var feedback by mutableStateOf<String?>(null)
     var pendingDelete by mutableStateOf<BirthProfileId?>(null)
     val scope = rememberCoroutineScope()
