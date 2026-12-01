@@ -43,6 +43,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
 
     ksp("androidx.room:room-compiler:2.8.5")
+    kspAndroidTest("androidx.room:room-compiler:2.8.5")
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
