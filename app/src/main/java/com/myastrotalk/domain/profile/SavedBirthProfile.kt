@@ -2,6 +2,7 @@ package com.myastrotalk.domain.profile
 
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.ConsistentCopyVisibility
 
 /**
  * Typed birth profile produced by [BirthProfileValidator].
@@ -10,6 +11,7 @@ import java.time.LocalTime
  * Persistence can later reconstitute records through the same validated
  * contract, while retaining the stable [id].
  */
+@ConsistentCopyVisibility
 data class SavedBirthProfile internal constructor(
     val id: BirthProfileId,
     val fullName: String,
