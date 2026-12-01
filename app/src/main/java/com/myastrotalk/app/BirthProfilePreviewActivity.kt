@@ -75,8 +75,8 @@ private fun BirthProfilePreviewScreen(
     var placeName by remember { mutableStateOf("") }
     var latitude by remember { mutableStateOf("") }
     var longitude by remember { mutableStateOf("") }
-    var feedback by mutableStateOf<String?>(null)
-    var pendingDelete by mutableStateOf<BirthProfileId?>(null)
+    var feedback by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<BirthProfileId?>(null) }
     val scope = rememberCoroutineScope()
     val profiles by produceState(
         initialValue = emptyList<SavedBirthProfile>(),
