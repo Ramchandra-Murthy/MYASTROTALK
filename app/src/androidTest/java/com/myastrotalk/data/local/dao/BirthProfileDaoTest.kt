@@ -12,9 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,9 +64,13 @@ class BirthProfileDaoTest {
 
         val duplicate = original.copy(fullName = "Replacement")
 
-        assertThrows(SQLiteConstraintException::class.java) {
-            runBlocking { dao.insert(duplicate) }
+        val duplicateRejected = try {
+            dao.insert(duplicate)
+            false
+        } catch (_: SQLiteConstraintException) {
+            true
         }
+        assertEquals(true, duplicateRejected)
         assertEquals(original, dao.findById(original.id))
     }
 
