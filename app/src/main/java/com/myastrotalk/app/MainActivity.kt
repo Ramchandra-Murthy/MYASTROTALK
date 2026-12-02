@@ -1309,6 +1309,17 @@ private fun MyAstroTalkApp(repository: BirthProfileRepository) {
                         savedProfiles = savedProfiles,
                         selectedProfileId = selectedProfileId,
                         feedback = profileFeedback,
+                        onNewProfile = {
+                            selectedProfileId = null
+                            nameInput = ""
+                            dateInput = ""
+                            timeInput = ""
+                            utcOffsetInput = "5.5"
+                            placeInput = ""
+                            latInput = ""
+                            lonInput = ""
+                            profileFeedback = "Enter details for a new birth profile."
+                        },
                         onSelectProfile = { saved ->
                             profile = saved.toChartProfile()
                             selectedProfileId = saved.id
@@ -1559,6 +1570,7 @@ private fun BirthDetailsTab(
     savedProfiles: List<SavedBirthProfile>,
     selectedProfileId: BirthProfileId?,
     feedback: String?,
+    onNewProfile: () -> Unit,
     onSelectProfile: (SavedBirthProfile) -> Unit,
     onSaveProfile: () -> Unit,
     onApply: () -> Unit
@@ -1571,6 +1583,11 @@ private fun BirthDetailsTab(
                 text = "${if (saved.id == selectedProfileId) "✓ " else ""}${saved.fullName} • ${saved.dateOfBirth} • ${saved.placeName}",
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+    }
+    if (selectedProfileId != null) {
+        TextButton(onClick = onNewProfile) {
+            Text("Create a new profile")
         }
     }
     HorizontalDivider()
