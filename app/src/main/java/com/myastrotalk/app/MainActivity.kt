@@ -1319,13 +1319,76 @@ private fun MyAstroTalkApp(repository: BirthProfileRepository) {
                             placeInput = saved.placeName
                             latInput = saved.latitude.toString()
                             lonInput = saved.longitude.toString()
-                            profileFeedback = "Loaded ${'
+                            profileFeedback = "Loaded " + saved.fullName + ". Chart, Dasha, Panchang and Numerology recalculated."
+                            selectedTab = 0
+                        },
+                        onSaveProfile = {
+                            val validation = BirthProfileValidator.validate(
+                                BirthProfileInput(
+                                    fullName = nameInput,
+                                    dateOfBirth = dateInput,
+                                    timeOfBirth = timeInput,
+                                    utcOffsetHours = utcOffsetInput,
+                                    placeName = placeInput,
+                                    latitude = latInput,
+                                    longitude = lonInput,
+                                    profileId = selectedProfileId
+                                )
+                            )
+                            when (validation) {
+                                is BirthProfileValidationResult.Invalid -> {
+                                    profileFeedback = validation.errors.joinToString("\n") { it.message }
+                                }
+                                is BirthProfileValidationResult.Valid -> {
+                                    scope.launch {
+                                        runCatching {
+                                            if (selectedProfileId == null) {
+                                                repository.save(validation.profile)
+                                            } else if (!repository.update(validation.profile)) {
+                                                error("The selected birth profile no longer exists.")
+                                            }
+                                        }.onSuccess {
+                                            profile = validation.profile.toChartProfile()
+                                            selectedProfileId = validation.profile.id
+                                            profileFeedback = "Birth profile saved. Chart, Dasha, Panchang and Numerology recalculated."
+                                        }.onFailure {
+                                            profileFeedback = "Could not save profile: " +
+                                                (it.localizedMessage ?: "unknown error")
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        onApply = {
+                            val validation = BirthProfileValidator.validate(
+                                BirthProfileInput(
+                                    fullName = nameInput,
+                                    dateOfBirth = dateInput,
+                                    timeOfBirth = timeInput,
+                                    utcOffsetHours = utcOffsetInput,
+                                    placeName = placeInput,
+                                    latitude = latInput,
+                                    longitude = lonInput,
+                                    profileId = selectedProfileId
+                                )
+                            )
+                            when (validation) {
+                                is BirthProfileValidationResult.Invalid -> {
+                                    profileFeedback = validation.errors.joinToString("\n") { it.message }
+                                }
+                                is BirthProfileValidationResult.Valid -> {
+                                    profile = validation.profile.toChartProfile()
+                                    profileFeedback = "Chart, Dasha, Panchang and Numerology recalculated."
+                                    selectedTab = 0
+                                }
+                            }
+                        }
+                    )
                 }
             }
         }
     }
 }
-
 @Composable
 private fun ChartAndPlanetsTab(
     chart: AstroChartResult,
