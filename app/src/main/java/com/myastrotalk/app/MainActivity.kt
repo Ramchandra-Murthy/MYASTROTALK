@@ -29,12 +29,15 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -46,6 +49,14 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.myastrotalk.domain.profile.BirthProfileId
+import com.myastrotalk.domain.profile.BirthProfileInput
+import com.myastrotalk.domain.profile.BirthProfileRepository
+import com.myastrotalk.domain.profile.BirthProfileValidationResult
+import com.myastrotalk.domain.profile.BirthProfileValidator
+import com.myastrotalk.domain.profile.SavedBirthProfile
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.Locale
@@ -63,9 +74,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val repository = (application as MyAstroTalkApplication)
+            .container.birthProfileRepository
         setContent {
             MaterialTheme {
-                MyAstroTalkApp()
+                MyAstroTalkApp(repository)
             }
         }
     }
@@ -1196,7 +1209,7 @@ private fun DrawScope.drawCenteredText(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MyAstroTalkApp() {
+private fun MyAstroTalkApp(repository: BirthProfileRepository) {
     var profile by remember { mutableStateOf(BirthProfile()) }
     var tradition by remember { mutableStateOf(AstroTradition.VEDIC) }
     var chartStyle by remember { mutableStateOf(IndianChartStyle.NORTH) }
@@ -1206,9 +1219,19 @@ private fun MyAstroTalkApp() {
     var nameInput by remember { mutableStateOf(profile.fullName) }
     var dateInput by remember { mutableStateOf("1969-05-30") }
     var timeInput by remember { mutableStateOf("12:00") }
+    var utcOffsetInput by remember { mutableStateOf(profile.utcOffsetHours.toString()) }
     var placeInput by remember { mutableStateOf(profile.placeName) }
     var latInput by remember { mutableStateOf(profile.latitude.toString()) }
     var lonInput by remember { mutableStateOf(profile.longitude.toString()) }
+    var selectedProfileId by remember { mutableStateOf<BirthProfileId?>(null) }
+    var profileFeedback by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val savedProfiles by produceState(
+        initialValue = emptyList<SavedBirthProfile>(),
+        repository
+    ) {
+        repository.observeAll().collect { value = it }
+    }
 
     val chartResult = remember(profile, tradition, ayanamsa) {
         WesternVedicAstroEngine.calculateChart(profile, tradition, ayanamsa)
@@ -1275,31 +1298,28 @@ private fun MyAstroTalkApp() {
                         onDateChange = { dateInput = it },
                         time = timeInput,
                         onTimeChange = { timeInput = it },
+                        utcOffset = utcOffsetInput,
+                        onUtcOffsetChange = { utcOffsetInput = it },
                         place = placeInput,
                         onPlaceChange = { placeInput = it },
                         lat = latInput,
                         onLatChange = { latInput = it },
                         lon = lonInput,
                         onLonChange = { lonInput = it },
-                        onApply = {
-                            val dParts = dateInput.split("-")
-                            val tParts = timeInput.split(":")
-                            if (dParts.size == 3 && tParts.size >= 2) {
-                                profile = profile.copy(
-                                    fullName = nameInput.ifBlank { profile.fullName },
-                                    year = dParts[0].toIntOrNull() ?: profile.year,
-                                    month = dParts[1].toIntOrNull()?.coerceIn(1, 12) ?: profile.month,
-                                    day = dParts[2].toIntOrNull()?.coerceIn(1, 31) ?: profile.day,
-                                    hour = tParts[0].toIntOrNull()?.coerceIn(0, 23) ?: profile.hour,
-                                    minute = tParts[1].toIntOrNull()?.coerceIn(0, 59) ?: profile.minute,
-                                    placeName = placeInput,
-                                    latitude = latInput.toDoubleOrNull() ?: profile.latitude,
-                                    longitude = lonInput.toDoubleOrNull() ?: profile.longitude
-                                )
-                                selectedTab = 0
-                            }
-                        }
-                    )
+                        savedProfiles = savedProfiles,
+                        selectedProfileId = selectedProfileId,
+                        feedback = profileFeedback,
+                        onSelectProfile = { saved ->
+                            profile = saved.toChartProfile()
+                            selectedProfileId = saved.id
+                            nameInput = saved.fullName
+                            dateInput = saved.dateOfBirth.toString()
+                            timeInput = saved.timeOfBirth.toString().substring(0, 5)
+                            utcOffsetInput = saved.utcOffsetHours.toString()
+                            placeInput = saved.placeName
+                            latInput = saved.latitude.toString()
+                            lonInput = saved.longitude.toString()
+                            profileFeedback = "Loaded ${'
                 }
             }
         }
@@ -1466,29 +1486,51 @@ private fun NumerologyAndBooksTab(chart: AstroChartResult, insights: List<BookIn
 
 @Composable
 private fun BirthDetailsTab(
-    name: String,
-    onNameChange: (String) -> Unit,
-    date: String,
-    onDateChange: (String) -> Unit,
-    time: String,
-    onTimeChange: (String) -> Unit,
-    place: String,
-    onPlaceChange: (String) -> Unit,
-    lat: String,
-    onLatChange: (String) -> Unit,
-    lon: String,
-    onLonChange: (String) -> Unit,
+    name: String, onNameChange: (String) -> Unit,
+    date: String, onDateChange: (String) -> Unit,
+    time: String, onTimeChange: (String) -> Unit,
+    utcOffset: String, onUtcOffsetChange: (String) -> Unit,
+    place: String, onPlaceChange: (String) -> Unit,
+    lat: String, onLatChange: (String) -> Unit,
+    lon: String, onLonChange: (String) -> Unit,
+    savedProfiles: List<SavedBirthProfile>,
+    selectedProfileId: BirthProfileId?,
+    feedback: String?,
+    onSelectProfile: (SavedBirthProfile) -> Unit,
+    onSaveProfile: () -> Unit,
     onApply: () -> Unit
 ) {
+    Text("Saved birth profiles", style = MaterialTheme.typography.titleMedium)
+    if (savedProfiles.isEmpty()) Text("No saved profiles yet.")
+    else savedProfiles.forEach { saved ->
+        TextButton(onClick = { onSelectProfile(saved) }, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "${'$'}{if (saved.id == selectedProfileId) "✓ " else ""}${'$'}{saved.fullName} • ${'$'}{saved.dateOfBirth} • ${'$'}{saved.placeName}",
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+    HorizontalDivider()
+    Text(if (selectedProfileId == null) "New birth profile" else "Edit selected birth profile",
+        style = MaterialTheme.typography.titleMedium)
     OutlinedTextField(value = name, onValueChange = onNameChange, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(value = date, onValueChange = onDateChange, label = { Text("Birth Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(value = time, onValueChange = onTimeChange, label = { Text("Birth Time (HH:MM 24h)") }, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(value = utcOffset, onValueChange = onUtcOffsetChange, label = { Text("UTC Offset (hours)") }, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(value = place, onValueChange = onPlaceChange, label = { Text("Birth Place") }, modifier = Modifier.fillMaxWidth())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(value = lat, onValueChange = onLatChange, label = { Text("Latitude") }, modifier = Modifier.weight(1f))
         OutlinedTextField(value = lon, onValueChange = onLonChange, label = { Text("Longitude") }, modifier = Modifier.weight(1f))
     }
-    Button(onClick = onApply, modifier = Modifier.fillMaxWidth()) {
-        Text("Recalculate Chart & Rules")
+    Button(onClick = onSaveProfile, modifier = Modifier.fillMaxWidth()) {
+        Text(if (selectedProfileId == null) "Validate and save profile" else "Validate and update profile")
     }
+    Button(onClick = onApply, modifier = Modifier.fillMaxWidth()) { Text("Recalculate Chart & Rules") }
+    feedback?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
 }
+
+private fun SavedBirthProfile.toChartProfile(): BirthProfile = BirthProfile(
+    fullName = fullName, year = dateOfBirth.year, month = dateOfBirth.monthValue, day = dateOfBirth.dayOfMonth,
+    hour = timeOfBirth.hour, minute = timeOfBirth.minute, utcOffsetHours = utcOffsetHours,
+    placeName = placeName, latitude = latitude, longitude = longitude
+)
