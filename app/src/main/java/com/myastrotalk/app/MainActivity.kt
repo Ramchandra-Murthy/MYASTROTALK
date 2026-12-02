@@ -71,6 +71,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -338,8 +339,14 @@ private fun MyAstroTalkApp(repository: BirthProfileRepository) {
         repository.observeAll().collect { value = it }
     }
 
-    val chartResult = remember(profile, tradition, ayanamsa) {
-        WesternVedicAstroEngine.calculateChart(profile, tradition, ayanamsa)
+    val referenceYear = LocalDate.now().year
+    val chartResult = remember(profile, tradition, ayanamsa, referenceYear) {
+        WesternVedicAstroEngine.calculateChart(
+            profile = profile,
+            tradition = tradition,
+            ayanamsa = ayanamsa,
+            referenceYear = referenceYear
+        )
     }
     val bookInsights = remember(chartResult) {
         BookRuleEngine.evaluate(chartResult)
