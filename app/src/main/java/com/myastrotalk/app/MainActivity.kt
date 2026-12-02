@@ -1593,30 +1593,35 @@ private fun BirthDetailsTab(
     val context = LocalContext.current
     var placeSuggestions by remember { mutableStateOf<List<Address>>(emptyList()) }
     var placeLookupMessage by remember { mutableStateOf<String?>(null) }
+    var placeLookupRequested by remember { mutableStateOf(false) }
 
-    LaunchedEffect(place) {
+    LaunchedEffect(place, placeLookupRequested) {
+        if (!placeLookupRequested) return@LaunchedEffect
         val query = place.trim()
         placeSuggestions = emptyList()
         placeLookupMessage = null
-        if (query.length >= 3) {
-            delay(800)
-            val matches = runCatching {
-                withContext(Dispatchers.IO) {
-                    if (!Geocoder.isPresent()) emptyList()
-                    else Geocoder(context, Locale.getDefault())
-                        .getFromLocationName(query, 5)
-                        .orEmpty()
-                }
-            }.getOrElse { emptyList() }
-            if (place.trim() == query) {
-                placeSuggestions = matches
-                placeLookupMessage = if (matches.isEmpty()) {
-                    "No matching place found. You can enter coordinates manually."
-                } else {
-                    "Select a matching place to fill its coordinates."
-                }
+        if (query.length < 3) {
+            placeLookupRequested = false
+            return@LaunchedEffect
+        }
+        delay(800)
+        val matches = runCatching {
+            withContext(Dispatchers.IO) {
+                if (!Geocoder.isPresent()) emptyList()
+                else Geocoder(context, Locale.getDefault())
+                    .getFromLocationName(query, 5)
+                    .orEmpty()
+            }
+        }.getOrElse { emptyList() }
+        if (place.trim() == query) {
+            placeSuggestions = matches
+            placeLookupMessage = if (matches.isEmpty()) {
+                "No matching place found. You can enter coordinates manually."
+            } else {
+                "Select a matching place to fill its coordinates."
             }
         }
+        placeLookupRequested = false
     }
 
     Text("Saved birth profiles", style = MaterialTheme.typography.titleMedium)
@@ -1672,7 +1677,10 @@ private fun BirthDetailsTab(
     Column {
         OutlinedTextField(
             value = place,
-            onValueChange = onPlaceChange,
+            onValueChange = { value ->
+                onPlaceChange(value)
+                placeLookupRequested = true
+            },
             label = { fieldLabel("Birth Place") },
             textStyle = fieldTextStyle,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -1689,6 +1697,7 @@ private fun BirthDetailsTab(
                 DropdownMenuItem(
                     text = { Text(suggestion, fontSize = 16.sp) },
                     onClick = {
+                        placeLookupRequested = false
                         onPlaceChange(suggestion)
                         onLatChange(String.format(Locale.US, "%.6f", address.latitude))
                         onLonChange(String.format(Locale.US, "%.6f", address.longitude))
