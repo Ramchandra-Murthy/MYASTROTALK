@@ -1,5 +1,7 @@
 package com.myastrotalk.app
 
+import android.location.Address
+import android.location.Geocoder
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Bundle
@@ -15,10 +17,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -32,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,15 +53,23 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.myastrotalk.domain.profile.BirthProfileId
 import com.myastrotalk.domain.profile.BirthProfileInput
 import com.myastrotalk.domain.profile.BirthProfileRepository
 import com.myastrotalk.domain.profile.BirthProfileValidationResult
 import com.myastrotalk.domain.profile.BirthProfileValidator
 import com.myastrotalk.domain.profile.SavedBirthProfile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -1276,6 +1290,7 @@ private fun MyAstroTalkApp(repository: BirthProfileRepository) {
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    .imePadding()
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1575,6 +1590,35 @@ private fun BirthDetailsTab(
     onSaveProfile: () -> Unit,
     onApply: () -> Unit
 ) {
+    val context = LocalContext.current
+    var placeSuggestions by remember { mutableStateOf<List<Address>>(emptyList()) }
+    var placeLookupMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(place) {
+        val query = place.trim()
+        placeSuggestions = emptyList()
+        placeLookupMessage = null
+        if (query.length >= 3) {
+            delay(800)
+            val matches = runCatching {
+                withContext(Dispatchers.IO) {
+                    if (!Geocoder.isPresent()) emptyList()
+                    else Geocoder(context, Locale.getDefault())
+                        .getFromLocationName(query, 5)
+                        .orEmpty()
+                }
+            }.getOrElse { emptyList() }
+            if (place.trim() == query) {
+                placeSuggestions = matches
+                placeLookupMessage = if (matches.isEmpty()) {
+                    "No matching place found. You can enter coordinates manually."
+                } else {
+                    "Select a matching place to fill its coordinates."
+                }
+            }
+        }
+    }
+
     Text("Saved birth profiles", style = MaterialTheme.typography.titleMedium)
     if (savedProfiles.isEmpty()) Text("No saved profiles yet.")
     else savedProfiles.forEach { saved ->
@@ -1593,14 +1637,86 @@ private fun BirthDetailsTab(
     HorizontalDivider()
     Text(if (selectedProfileId == null) "New birth profile" else "Edit selected birth profile",
         style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(value = name, onValueChange = onNameChange, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(value = date, onValueChange = onDateChange, label = { Text("Birth Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(value = time, onValueChange = onTimeChange, label = { Text("Birth Time (HH:MM 24h)") }, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(value = utcOffset, onValueChange = onUtcOffsetChange, label = { Text("UTC Offset (hours)") }, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(value = place, onValueChange = onPlaceChange, label = { Text("Birth Place") }, modifier = Modifier.fillMaxWidth())
+    val fieldTextStyle = MaterialTheme.typography.bodyLarge
+    val fieldLabel: @Composable (String) -> Unit = { label ->
+        Text(label, fontSize = 14.sp)
+    }
+    OutlinedTextField(
+        value = name, onValueChange = onNameChange,
+        label = { fieldLabel("Full Name") },
+        textStyle = fieldTextStyle,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth()
+    )
+    OutlinedTextField(
+        value = date, onValueChange = onDateChange,
+        label = { fieldLabel("Birth Date (YYYY-MM-DD)") },
+        textStyle = fieldTextStyle,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth()
+    )
+    OutlinedTextField(
+        value = time, onValueChange = onTimeChange,
+        label = { fieldLabel("Birth Time (HH:MM 24h)") },
+        textStyle = fieldTextStyle,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth()
+    )
+    OutlinedTextField(
+        value = utcOffset, onValueChange = onUtcOffsetChange,
+        label = { fieldLabel("UTC Offset (hours)") },
+        textStyle = fieldTextStyle,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Column {
+        OutlinedTextField(
+            value = place,
+            onValueChange = onPlaceChange,
+            label = { fieldLabel("Birth Place") },
+            textStyle = fieldTextStyle,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            modifier = Modifier.fillMaxWidth()
+        )
+        DropdownMenu(
+            expanded = placeSuggestions.isNotEmpty(),
+            onDismissRequest = { placeSuggestions = emptyList() },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            placeSuggestions.forEach { address ->
+                val suggestion = address.getAddressLine(0)
+                    ?: listOfNotNull(address.locality, address.adminArea, address.countryName).joinToString(", ")
+                DropdownMenuItem(
+                    text = { Text(suggestion, fontSize = 16.sp) },
+                    onClick = {
+                        onPlaceChange(suggestion)
+                        onLatChange(String.format(Locale.US, "%.6f", address.latitude))
+                        onLonChange(String.format(Locale.US, "%.6f", address.longitude))
+                        placeSuggestions = emptyList()
+                        placeLookupMessage = "Coordinates filled from the selected place."
+                    }
+                )
+            }
+        }
+        placeLookupMessage?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(value = lat, onValueChange = onLatChange, label = { Text("Latitude") }, modifier = Modifier.weight(1f))
-        OutlinedTextField(value = lon, onValueChange = onLonChange, label = { Text("Longitude") }, modifier = Modifier.weight(1f))
+        OutlinedTextField(
+            value = lat, onValueChange = onLatChange,
+            label = { fieldLabel("Latitude") },
+            textStyle = fieldTextStyle,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+            modifier = Modifier.weight(1f)
+        )
+        OutlinedTextField(
+            value = lon, onValueChange = onLonChange,
+            label = { fieldLabel("Longitude") },
+            textStyle = fieldTextStyle,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            modifier = Modifier.weight(1f)
+        )
     }
     Button(onClick = onSaveProfile, modifier = Modifier.fillMaxWidth()) {
         Text(if (selectedProfileId == null) "Validate and save profile" else "Validate and update profile")
