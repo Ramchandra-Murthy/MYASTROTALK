@@ -1,5 +1,8 @@
 package com.myastrotalk.app
 
+import kotlin.math.abs
+import kotlin.math.min
+
 private data class AstroRule(
     val title: String,
     val sourceBook: String,
