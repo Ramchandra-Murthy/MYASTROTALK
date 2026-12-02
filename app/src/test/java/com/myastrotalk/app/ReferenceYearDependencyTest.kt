@@ -46,10 +46,7 @@ class ReferenceYearDependencyTest {
     @Test
     fun referenceYearChangesCurrentMahadashaAcrossAnActualPeriodBoundary() {
         val baseline = calculate(2026)
-        val boundary = baseline.dashaPeriods.dropLast(1)
-            .first { period -> floor(period.endYear) < ceil(period.endYear) ||
-                period.endYear == floor(period.endYear) }
-            .endYear
+        val boundary = baseline.dashaPeriods.first().endYear
 
         var beforeYear = floor(boundary).toInt()
         var afterYear = ceil(boundary).toInt()
