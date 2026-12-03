@@ -130,7 +130,7 @@ internal fun BirthDetailsTab(
     else savedProfiles.forEach { saved ->
         TextButton(onClick = { onSelectProfile(saved) }, modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = "${if (saved.id == selectedProfileId) "âœ“ " else ""}${saved.fullName} â€¢ ${saved.dateOfBirth} â€¢ ${saved.placeName}",
+                text = "${if (saved.id == selectedProfileId) "✓ " else ""}${saved.fullName} • ${saved.dateOfBirth} • ${saved.placeName}",
                 modifier = Modifier.fillMaxWidth()
             )
         }
