@@ -84,7 +84,7 @@ internal fun DashaAndPanchangTab(chart: AstroChartResult) {
             Text("Tithi: ${chart.panchang.tithi}")
             Text("Nakshatra: ${chart.panchang.nakshatra}")
             Text("Yoga: ${chart.panchang.yoga}")
-            Text("Sunrise / Sunset: ${chart.panchang.sunriseLocal} â€“ ${chart.panchang.sunsetLocal}")
+            Text("Sunrise / Sunset: ${chart.panchang.sunriseLocal} – ${chart.panchang.sunsetLocal}")
             Text("Rahu Kaal: ${chart.panchang.rahuKaalWindow}")
         }
     }
@@ -104,7 +104,7 @@ internal fun DashaAndPanchangTab(chart: AstroChartResult) {
                         color = if (d.isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = String.format(Locale.US, "%.1f â€“ %.1f (%.1f yrs)", d.startYear, d.endYear, d.durationYears),
+                        text = String.format(Locale.US, "%.1f – %.1f (%.1f yrs)", d.startYear, d.endYear, d.durationYears),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
