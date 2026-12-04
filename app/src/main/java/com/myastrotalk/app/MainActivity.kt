@@ -66,6 +66,9 @@ import com.myastrotalk.domain.profile.BirthProfileRepository
 import com.myastrotalk.domain.profile.BirthProfileValidationResult
 import com.myastrotalk.domain.profile.BirthProfileValidator
 import com.myastrotalk.domain.profile.SavedBirthProfile
+import com.myastrotalk.domain.AstroNumerologyCoordinator
+import com.myastrotalk.domain.model.ChartSnapshot
+import com.myastrotalk.domain.model.FullReadingReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -126,6 +129,26 @@ private fun MyAstroTalkApp(repository: BirthProfileRepository) {
     val bookInsights = remember(chartResult) {
         BookRuleEngine.evaluate(chartResult)
     }
+    val readingCoordinator = remember {
+        AstroNumerologyCoordinator()
+    }
+
+    val chartSnapshot = remember(chartResult) {
+        ChartSnapshot.fromAstroChartResult(chartResult)
+    }
+
+    val readingReport: FullReadingReport = remember(
+        readingCoordinator,
+        chartSnapshot,
+        profile,
+        bookInsights
+    ) {
+        readingCoordinator.buildReport(
+            snapshot = chartSnapshot,
+            profile = profile,
+            precomputedInsights = bookInsights
+        )
+    }
 
     val tabs = listOf("Chart & Planets", "Dasha & Panchang", "Numerology & Books", "Birth Details")
 
@@ -178,7 +201,10 @@ private fun MyAstroTalkApp(repository: BirthProfileRepository) {
                         onAyanamsaChange = { ayanamsa = it }
                     )
                     1 -> DashaAndPanchangTab(chartResult)
-                    2 -> NumerologyAndBooksTab(chartResult, bookInsights)
+                    2 -> NumerologyAndBooksTab(
+                        chart = chartResult,
+                        readingReport = readingReport
+                    )
                     3 -> BirthDetailsTab(
                         name = nameInput,
                         onNameChange = { nameInput = it },
