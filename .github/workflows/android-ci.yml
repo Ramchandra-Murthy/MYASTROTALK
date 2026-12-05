@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/sp-06-saved-profile-lifecycle
+      - fix/sp06-reconciled-lifecycle-sonar
   pull_request:
     branches:
       - main
@@ -18,8 +19,8 @@ concurrency:
 
 jobs:
   android:
-    # Keep this workflow scoped to SP-06. Other PRs (including SP-09) are not run here.
-    if: github.event_name != 'pull_request' || github.head_ref == 'feat/sp-06-saved-profile-lifecycle'
+    # Keep this workflow scoped to the SP-06 implementation and its reconciliation PR.
+    if: github.event_name != 'pull_request' || github.head_ref == 'feat/sp-06-saved-profile-lifecycle' || github.head_ref == 'fix/sp06-reconciled-lifecycle-sonar'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -78,3 +79,42 @@ jobs:
             app/build/outputs/apk/debug/**
             app/build/outputs/apk/androidTest/debug/**
             artifacts/**
+
+  sonarcloud:
+    # SonarCloud runs only after Android build, unit tests and instrumentation tests pass.
+    needs: android
+    if: github.event_name != 'pull_request' || github.head_ref == 'feat/sp-06-saved-profile-lifecycle' || github.head_ref == 'fix/sp06-reconciled-lifecycle-sonar'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source (full history for Sonar)
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Verify Sonar configuration is present
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          missing=0
+          for name in SONAR_TOKEN SONAR_ORGANIZATION SONAR_PROJECT_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} is not configured; the SonarCloud quality gate cannot run."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: SonarCloud scan and quality gate
+        uses: SonarSource/sonarqube-scan-action@v7
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
