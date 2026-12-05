@@ -4,7 +4,8 @@
 
     <application
         android:name=".MyAstroTalkApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="MYASTROTALK"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
