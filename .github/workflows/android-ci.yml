@@ -45,6 +45,21 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Enable KVM for Android emulator (with software fallback)
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM is available to the runner."
+          else
+            echo "::warning::KVM is unavailable; allowing Android Emulator software acceleration fallback."
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+          fi
+
       - name: Build, run JVM tests, and run Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
