@@ -70,19 +70,24 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
-            set +e
+            set -e
             mkdir -p artifacts/screenshots artifacts/logs
 
             gradle --no-daemon testDebugUnitTest assembleDebug connectedDebugAndroidTest
-            test_status=$?
 
-            adb shell am force-stop com.myastrotalk.app
-            adb shell monkey -p com.myastrotalk.app 1
-            sleep 8
-            adb exec-out screencap -p > artifacts/screenshots/myastrotalk-launch.png
-            adb logcat -d > artifacts/logs/logcat.txt
-
-            exit "$test_status"
+            # Launch verification is diagnostic only; don't mask successful test results.
+            # The instrumentation runner can uninstall the app after connected tests.
+            if adb shell pm path com.myastrotalk.app | grep -q '^package:'; then
+              if adb shell monkey -p com.myastrotalk.app -c android.intent.category.LAUNCHER 1; then
+                sleep 8
+                adb exec-out screencap -p > artifacts/screenshots/myastrotalk-launch.png || true
+              else
+                echo "::warning::App launch screenshot unavailable; Gradle tests passed."
+              fi
+            else
+              echo "::notice::App was removed after instrumentation tests; skipping optional launch screenshot."
+            fi
+            adb logcat -d > artifacts/logs/logcat.txt || true
 
       - name: Upload test reports, APKs, logs, and emulator screenshot
         if: always()
